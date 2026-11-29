@@ -219,13 +219,28 @@ def fetch_sku_sales(year: int, month: int, period_end_day: int) -> dict:
     while True:
         page += 1
         print(f"  Sales page {page}...", end=" ", flush=True)
-        r = requests.post(url, headers=hdrs,
-                          json={"query": GQL_SALES_QUERY, "variables": {"query": q, "after": cursor}},
-                          timeout=30)
-        r.raise_for_status()
-        body = r.json()
-        if "errors" in body:
-            raise RuntimeError(body["errors"])
+        throttle_retries = 0
+        while True:
+            r = requests.post(url, headers=hdrs,
+                              json={"query": GQL_SALES_QUERY, "variables": {"query": q, "after": cursor}},
+                              timeout=30)
+            r.raise_for_status()
+            body = r.json()
+            if "errors" in body:
+                errs = body["errors"]
+                is_throttled = any(
+                    (e.get("extensions") or {}).get("code") == "THROTTLED"
+                    or "throttled" in str(e.get("message", "")).lower()
+                    for e in (errs if isinstance(errs, list) else [errs])
+                )
+                if is_throttled and throttle_retries < 5:
+                    throttle_retries += 1
+                    wait = 10 * throttle_retries
+                    print(f"throttled — waiting {wait}s (retry {throttle_retries}/5)...", end=" ", flush=True)
+                    time.sleep(wait)
+                    continue
+                raise RuntimeError(errs)
+            break
         result = body["data"]["orders"]
         for e in result["edges"]:
             for li in e["node"]["lineItems"]["edges"]:
@@ -1472,7 +1487,7 @@ def write_sku_report_tab(sh, gc, sorted_months,
     try:
         master_sh = gc.open_by_key(PRODUCT_MASTER_ID)
         master_ws = master_sh.worksheet("Main")
-        for r in master_ws.get_all_records():
+        for r in _with_retry(master_ws.get_all_records):
             sku = str(r.get("Shopify SKU", "")).strip()
             if sku:
                 sku_info[sku.upper()] = {
