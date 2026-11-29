@@ -224,6 +224,15 @@ def fetch_sku_sales(year: int, month: int, period_end_day: int) -> dict:
             r = requests.post(url, headers=hdrs,
                               json={"query": GQL_SALES_QUERY, "variables": {"query": q, "after": cursor}},
                               timeout=30)
+            # Handle HTTP 429 (rate limit at transport level)
+            if r.status_code == 429:
+                if throttle_retries < 10:
+                    throttle_retries += 1
+                    wait = 30 * throttle_retries
+                    print(f"HTTP 429 — waiting {wait}s (retry {throttle_retries}/10)...", end=" ", flush=True)
+                    time.sleep(wait)
+                    continue
+                r.raise_for_status()
             r.raise_for_status()
             body = r.json()
             if "errors" in body:
@@ -236,19 +245,19 @@ def fetch_sku_sales(year: int, month: int, period_end_day: int) -> dict:
                 if is_throttled and throttle_retries < 10:
                     throttle_retries += 1
                     wait = 30 * throttle_retries
-                    print(f"throttled — waiting {wait}s (retry {throttle_retries}/10)...", end=" ", flush=True)
+                    print(f"GraphQL throttled — waiting {wait}s (retry {throttle_retries}/10)...", end=" ", flush=True)
                     time.sleep(wait)
                     continue
                 raise RuntimeError(errs)
             break
-        # Check throttle status and slow down proactively if bucket is low
+        # Slow down proactively if Shopify's bucket is running low
         try:
             status = body.get("extensions", {}).get("cost", {}).get("throttleStatus", {})
             available = status.get("currentlyAvailable", 9999)
             if available < 200:
-                time.sleep(2)
+                time.sleep(3)
             elif available < 500:
-                time.sleep(0.5)
+                time.sleep(1)
         except Exception:
             pass
         result = body["data"]["orders"]
