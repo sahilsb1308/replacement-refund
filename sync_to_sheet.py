@@ -233,14 +233,24 @@ def fetch_sku_sales(year: int, month: int, period_end_day: int) -> dict:
                     or "throttled" in str(e.get("message", "")).lower()
                     for e in (errs if isinstance(errs, list) else [errs])
                 )
-                if is_throttled and throttle_retries < 5:
+                if is_throttled and throttle_retries < 10:
                     throttle_retries += 1
-                    wait = 10 * throttle_retries
-                    print(f"throttled — waiting {wait}s (retry {throttle_retries}/5)...", end=" ", flush=True)
+                    wait = 30 * throttle_retries
+                    print(f"throttled — waiting {wait}s (retry {throttle_retries}/10)...", end=" ", flush=True)
                     time.sleep(wait)
                     continue
                 raise RuntimeError(errs)
             break
+        # Check throttle status and slow down proactively if bucket is low
+        try:
+            status = body.get("extensions", {}).get("cost", {}).get("throttleStatus", {})
+            available = status.get("currentlyAvailable", 9999)
+            if available < 200:
+                time.sleep(2)
+            elif available < 500:
+                time.sleep(0.5)
+        except Exception:
+            pass
         result = body["data"]["orders"]
         for e in result["edges"]:
             for li in e["node"]["lineItems"]["edges"]:
