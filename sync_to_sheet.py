@@ -1499,21 +1499,6 @@ def write_sku_report_tab(sh, gc, sorted_months,
     report_days: 15 or 30 — used in column headers.
     """
     TAB_NAME = "SKU Report"
-
-    # Reverse so latest month appears first (leftmost column)
-    sorted_months = list(reversed(sorted_months))
-    def _rev(p): return list(reversed(p)) if p else p
-    sku_pivot         = _rev(sku_pivot)
-    damaged_pivot     = _rev(damaged_pivot)
-    missing_pivot     = _rev(missing_pivot)
-    used_pivot        = _rev(used_pivot)
-    wrong_pivot       = _rev(wrong_pivot)
-    loss_pivot        = _rev(loss_pivot)
-    all_damaged_pivot = _rev(all_damaged_pivot)
-    all_missing_pivot = _rev(all_missing_pivot)
-    all_used_pivot    = _rev(all_used_pivot)
-    all_wrong_pivot   = _rev(all_wrong_pivot)
-
     try:
         ws = sh.worksheet(TAB_NAME)
         ws.clear()
