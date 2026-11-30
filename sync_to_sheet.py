@@ -1746,6 +1746,50 @@ def write_sku_report_tab(sh, gc, sorted_months,
         rows.append(["", "Could not determine reason", "", "Null"] + monthly + [sum(monthly), "", "", ""])
 
     _with_retry(ws.update, values=rows, range_name="A1", value_input_option="USER_ENTERED")
+
+    # ── Row-level formatting ───────────────────────────────────────────────────
+    sid     = ws.id
+    n_cols  = len(header)
+    SLATE      = {"red": 0.20, "green": 0.27, "blue": 0.35}   # #334155 dark section header
+    SL_LIGHT   = {"red": 0.93, "green": 0.95, "blue": 0.97}   # #edf2f7 category total rows
+    WHITE_C    = {"red": 1.0,  "green": 1.0,  "blue": 1.0}
+    DARK_C     = {"red": 0.08, "green": 0.08, "blue": 0.08}
+
+    fmt_reqs = []
+    for i, r in enumerate(rows):
+        if not r:
+            continue
+        rng = {"sheetId": sid, "startRowIndex": i, "endRowIndex": i + 1,
+               "startColumnIndex": 0, "endColumnIndex": n_cols}
+        if str(r[0]).startswith("---"):
+            # Section divider row: dark slate, white bold text
+            fmt_reqs.append({"repeatCell": {
+                "range": rng,
+                "cell": {"userEnteredFormat": {
+                    "backgroundColor": SLATE,
+                    "textFormat": {"bold": True, "foregroundColor": WHITE_C, "fontSize": 10},
+                    "verticalAlignment": "MIDDLE",
+                    "wrapStrategy": "CLIP",
+                }},
+                "fields": "userEnteredFormat(backgroundColor,textFormat,verticalAlignment,wrapStrategy)",
+            }})
+        elif len(r) > 1 and r[1] == "CATEGORY_TOTAL":
+            # Category total row: light steel-blue, bold dark text
+            fmt_reqs.append({"repeatCell": {
+                "range": rng,
+                "cell": {"userEnteredFormat": {
+                    "backgroundColor": SL_LIGHT,
+                    "textFormat": {"bold": True, "fontSize": 10, "foregroundColor": DARK_C},
+                }},
+                "fields": "userEnteredFormat(backgroundColor,textFormat)",
+            }})
+
+    if fmt_reqs:
+        try:
+            sh.batch_update({"requests": fmt_reqs})
+        except Exception as e:
+            print(f"  SKU Report row formatting warning: {e}")
+
     print(f"  SKU Report tab written ({len(top_skus)} volume + {len(_dmg_skus)} damaged + {len(_mis_skus)} missing + {len(_used_skus)} used + {len(_wrg_skus)} wrong SKUs + {len(loss_labels or [])} loss rows).")
 
 
