@@ -1405,10 +1405,17 @@ def polish_sheet(service, sh):
     data_tabs = [w for w in worksheets if w.title != "Dashboard"]
     GREY_LIGHT = {"red": 0.95, "green": 0.95, "blue": 0.95}
     WHITE      = {"red": 1.0,  "green": 1.0,  "blue": 1.0}
+    DARK       = {"red": 0.13, "green": 0.13, "blue": 0.13}
 
     for ws in data_tabs:
         sid = ws.id
-        col_count = len(MONTH_HEADERS) if month_pattern.match(ws.title) else len(ALL_DATA_HEADERS)
+        # Use actual column count for SKU Report and _ChartData (dynamic width)
+        if month_pattern.match(ws.title):
+            col_count = len(MONTH_HEADERS)
+        elif ws.title in ("SKU Report", "_ChartData"):
+            col_count = ws.col_count
+        else:
+            col_count = len(ALL_DATA_HEADERS)
 
         # Clear all existing cell borders
         requests_list.append({"updateBorders": {
@@ -1433,17 +1440,56 @@ def polish_sheet(service, sh):
             "fields": "gridProperties.frozenRowCount",
         }})
 
-        # Set all columns to 150px (wider than auto-fit default for readability)
-        requests_list.append({"updateDimensionProperties": {
+        # Bold white header on dark background
+        requests_list.append({"repeatCell": {
             "range": {
                 "sheetId": sid,
-                "dimension": "COLUMNS",
-                "startIndex": 0,
-                "endIndex": col_count,
+                "startRowIndex": 0,
+                "endRowIndex": 1,
+                "startColumnIndex": 0,
+                "endColumnIndex": col_count,
             },
-            "properties": {"pixelSize": 150},
-            "fields": "pixelSize",
+            "cell": {"userEnteredFormat": {
+                "backgroundColor": DARK,
+                "textFormat": {
+                    "bold": True,
+                    "foregroundColor": WHITE,
+                    "fontSize": 10,
+                },
+                "verticalAlignment": "MIDDLE",
+                "horizontalAlignment": "CENTER",
+            }},
+            "fields": "userEnteredFormat(backgroundColor,textFormat,verticalAlignment,horizontalAlignment)",
         }})
+
+        # Column widths — custom for SKU Report, 150px default for everything else
+        if ws.title == "SKU Report":
+            # SKU(110) | Product Title(220) | Variant(160) | Category(100) | months+totals(90)
+            for ci, px in enumerate([110, 220, 160, 100]):
+                requests_list.append({"updateDimensionProperties": {
+                    "range": {"sheetId": sid, "dimension": "COLUMNS",
+                              "startIndex": ci, "endIndex": ci + 1},
+                    "properties": {"pixelSize": px},
+                    "fields": "pixelSize",
+                }})
+            if col_count > 4:
+                requests_list.append({"updateDimensionProperties": {
+                    "range": {"sheetId": sid, "dimension": "COLUMNS",
+                              "startIndex": 4, "endIndex": col_count},
+                    "properties": {"pixelSize": 90},
+                    "fields": "pixelSize",
+                }})
+        else:
+            requests_list.append({"updateDimensionProperties": {
+                "range": {
+                    "sheetId": sid,
+                    "dimension": "COLUMNS",
+                    "startIndex": 0,
+                    "endIndex": col_count,
+                },
+                "properties": {"pixelSize": 150},
+                "fields": "pixelSize",
+            }})
 
         # Alternating row band (skip if one already exists)
         requests_list.append({"addBanding": {
@@ -1455,7 +1501,7 @@ def polish_sheet(service, sh):
                     "endColumnIndex": col_count,
                 },
                 "rowProperties": {
-                    "headerColor":     {"red": 0.13, "green": 0.13, "blue": 0.13},
+                    "headerColor":     DARK,
                     "firstBandColor":  WHITE,
                     "secondBandColor": GREY_LIGHT,
                 },
