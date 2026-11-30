@@ -1664,8 +1664,9 @@ def write_sku_report_tab(sh, gc, sorted_months,
                  f"Revenue ({_period_label}) (₹)", f"Revenue Contribution %"])
     rows   = [header]
 
-    # helper: section divider row — padded to full width
+    # helper: section divider row — prepends a repeated header then the divider label
     def _div(label):
+        rows.append(header)   # repeat column headers before every section
         return [label, "", "", "", *[""] * len(sorted_months), "", "", "", ""]
 
     # Category Total rows — used by n8n to compute breakdown bar totals
