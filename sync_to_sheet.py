@@ -1754,8 +1754,20 @@ def write_sku_report_tab(sh, gc, sorted_months,
     SL_LIGHT   = {"red": 0.93, "green": 0.95, "blue": 0.97}   # #edf2f7 category total rows
     WHITE_C    = {"red": 1.0,  "green": 1.0,  "blue": 1.0}
     DARK_C     = {"red": 0.08, "green": 0.08, "blue": 0.08}
+    BLACK_C    = {"red": 0.0,  "green": 0.0,  "blue": 0.0}
 
-    fmt_reqs = []
+    # Reset ALL data rows to black text + white bg first so stale white-text
+    # formatting from previous divider rows doesn't bleed into new data rows
+    fmt_reqs = [{"repeatCell": {
+        "range": {"sheetId": sid, "startRowIndex": 1, "endRowIndex": len(rows),
+                  "startColumnIndex": 0, "endColumnIndex": n_cols},
+        "cell": {"userEnteredFormat": {
+            "backgroundColor": WHITE_C,
+            "textFormat": {"bold": False, "foregroundColor": BLACK_C},
+        }},
+        "fields": "userEnteredFormat(backgroundColor,textFormat.bold,textFormat.foregroundColor)",
+    }}]
+
     for i, r in enumerate(rows):
         if not r:
             continue
