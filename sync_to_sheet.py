@@ -1370,7 +1370,7 @@ def polish_sheet(service, sh):
     worksheets    = sh.worksheets()
     requests_list = []
 
-    # Tab order: Dashboard, README, months chronologically, SKU Report, All Data, _ChartData last
+    # Tab order: Dashboard, README, months newest-first, SKU Report, All Data, _ChartData last
     def tab_sort_key(ws):
         if ws.title == "Dashboard":   return (0, "")
         if ws.title == "README":      return (1, "")
@@ -1378,7 +1378,11 @@ def polish_sheet(service, sh):
         if ws.title == "All Data":    return (4, "")
         if ws.title == "_ChartData":  return (5, "")
         if month_pattern.match(ws.title):
-            try:    return (2, datetime.strptime(ws.title, "%B %Y").strftime("%Y%m"))
+            try:
+                # Negate the date string so newer months sort first
+                ts = datetime.strptime(ws.title, "%B %Y").strftime("%Y%m")
+                neg = str(99999999 - int(ts)).zfill(8)
+                return (2, neg)
             except: return (2, ws.title)
         return (6, ws.title)
 
